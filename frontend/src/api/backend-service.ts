@@ -68,3 +68,67 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+export type VerificationQuery = {
+  原申请编号: string
+  原结论: string
+  原申请状态: string
+  所用结论: {
+    采用结论: string
+    采用轮次: string
+    来源: string
+    签收方: string
+    回条编号: string
+    核对单: string
+  } | null
+  处理中的更正: {
+    更正编号: string
+    轮次: string
+    材料状态: string
+    状态: string
+    补查说明: string
+  }[]
+  已受理独立补核范围: {
+    复核编号: string
+    更正编号: string
+    轮次: string
+    复核范围: string
+    受理状态: string
+    旧申请办结: boolean
+  }[]
+  签收回条: {
+    回条编号: string
+    签收方: string
+    更正编号: string
+    采用轮次: string
+    采用结论: string
+    核对单: string
+  }[]
+  复核待办: {
+    待办编号: string
+    来源签收: string
+    复核范围: string
+    状态: string
+  }[]
+  是否允许新复核先办: boolean
+  待接手去向: string
+  可签收: boolean
+  同轮更正已办结: string[]
+}
+
+export async function queryVerification(applicationNo: string): Promise<VerificationQuery> {
+  const response = await request(`/api/verify/application/${encodeURIComponent(applicationNo)}`)
+  if (!response.ok) throw new Error(`原申请 ${applicationNo} 不存在`)
+  return await response.json()
+}
+
+export async function submitVerification(
+  path: 'corrections' | 'signoffs' | 'reviews',
+  values: Record<string, string>,
+): Promise<ActionResult> {
+  const response = await request(`/api/verify/${path}`, {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  })
+  return await response.json()
+}

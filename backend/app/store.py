@@ -38,9 +38,12 @@ class Store:
             token = self.active.set((db, module, records))
             try:
                 yield
+                # 新模块第一次写入时还没有种子行，必须用 UPSERT 而不是 UPDATE，
+                # 否则更正、签收、复核待办这些后加模块的数据会静默丢失。
                 db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
+                    "INSERT INTO modules(name, records) VALUES (?,?) "
+                    "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                    (module, json.dumps(records, ensure_ascii=False)),
                 )
             finally:
                 self.active.reset(token)
@@ -53,7 +56,11 @@ class Store:
         return json.loads(row[0]) if row else []
 
     def module_names(self):
-        return sorted(SEED_ROWS)
+        # 以数据库为准，种子之外新增的模块也要能被概览和资源路由看到。
+        with closing(self.connect()) as db:
+            return sorted(
+                row[0] for row in db.execute("SELECT name FROM modules").fetchall()
+            )
 
     def rows(self, module):
         active = self.active.get()
